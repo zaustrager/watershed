@@ -1,0 +1,50 @@
+{
+  "families": {
+    "Rock": {
+      "tags": ["rock", "classic rock", "hard rock", "blues rock"],
+      "subgenres": {
+        "Indie & Alt": [
+          "indie rock",
+          "alternative rock",
+          "alt-rock",
+          "post-punk",
+          "shoegaze",
+          "garage rock"
+        ],
+        "Punk & Metal": [
+          "punk",
+          "punk rock",
+          "post-hardcore",
+          "emo",
+          "metal",
+          "heavy metal"
+        ]
+      }
+    },
+    "Electronic": {
+      "tags": ["electronic", "electronica", "edm", "dance", "synthwave"],
+      "subgenres": {
+        "House & Techno": ["house", "deep house", "techno", "minimal", "uk garage"],
+        "Ambient & Chill": ["ambient", "downtempo", "chillout", "idm", "trip hop", "lo-fi"]
+      }
+    },
+    "Hip-Hop & R&B": {
+      "tags": ["hip hop", "hip-hop", "rap", "trap"],
+      "subgenres": {
+        "R&B & Soul": ["r&b", "rnb", "soul", "neo soul", "funk"]
+      }
+    },
+    "Pop": {
+      "tags": ["pop", "synth-pop", "synthpop", "indie pop", "dream pop", "electropop"],
+      "subgenres": {}
+    },
+    "Folk & Acoustic": {
+      "tags": ["folk", "indie folk", "singer-songwriter", "acoustic", "americana", "country"],
+      "subgenres": {}
+    },
+    "Jazz & Classical": {
+      "tags": ["jazz", "classical", "instrumental", "soundtrack", "post-rock"],
+      "subgenres": {}
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "name": "watershed",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Personal local web app to split a large Spotify playlist into smaller ones.",
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}

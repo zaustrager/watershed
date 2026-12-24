@@ -1,0 +1,4 @@
+.env
+.watershed-data/
+node_modules/
+*.log

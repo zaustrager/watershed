@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Watershed</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="ridge-backdrop" aria-hidden="true"></div>
+
+    <header class="topbar">
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 32 32" width="26" height="26" fill="none" aria-hidden="true">
+          <path d="M3 22L11.5 9L17.5 17.5L21.5 12L29 22" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+          <path d="M4 26C8 24.2 12 27.8 16 26C20 24.2 24 27.8 28 26" stroke="#5eead4" stroke-width="1.8" stroke-linecap="round" />
+        </svg>
+        <div>
+          <h1>Watershed</h1>
+          <p class="subtitle">Split one playlist into many, without touching the source.</p>
+        </div>
+      </div>
+
+      <div id="user-controls" class="user-controls hidden">
+        <span id="user-name" class="user-pill"></span>
+        <button id="logout-btn" class="btn btn-ghost" type="button">Sign out</button>
+      </div>
+    </header>
+
+    <main class="container">
+      <section id="setup-card" class="card hidden">
+        <h2>Configure Spotify App</h2>
+        <p class="muted">
+          Create a <code>.env</code> file in the project root (copy <code>.env.example</code>) and set
+          <code>SPOTIFY_CLIENT_ID</code>.
+        </p>
+        <p class="muted">
+          In your Spotify Developer Dashboard, add this exact Redirect URI:
+        </p>
+        <pre id="redirect-uri-box" class="code-box"></pre>
+        <p class="muted">Then restart the local server and reload this page.</p>
+      </section>
+
+      <section id="auth-error-banner" class="banner banner-warn hidden"></section>
+
+      <section id="login-card" class="card hidden">
+        <h2>Connect to Spotify</h2>
+        <p class="muted">
+          Sign in with Authorization Code + PKCE. Watershed only requests read access to your playlists
+          and permission to create private playlists later.
+        </p>
+        <div class="actions">
+          <a id="login-btn" class="btn btn-primary" href="/auth/login">Sign in with Spotify</a>
+        </div>
+      </section>
+
+      <section id="progress-card" class="card hidden" aria-live="polite">
+        <div class="row-between">
+          <h2 id="progress-title">Importing playlist…</h2>
+          <span id="progress-count" class="mono muted">0 / 0</span>
+        </div>
+        <div class="progress-track">
+          <div id="progress-fill" class="progress-fill" style="width: 0%"></div>
+        </div>
+        <p id="progress-detail" class="muted small">Starting…</p>
+      </section>
+
+      <section id="picker-card" class="card hidden">
+        <div class="row-between">
+          <div>
+            <h2>Choose a playlist you own</h2>
+            <p class="muted small">Select the source playlist to import and cache locally.</p>
+          </div>
+          <div class="actions">
+            <button id="cancel-picker-btn" class="btn btn-ghost hidden" type="button">Back to cached</button>
+            <button id="reload-playlists-btn" class="btn btn-ghost" type="button">Reload list</button>
+          </div>
+        </div>
+
+        <div class="search-row">
+          <input
+            id="playlist-filter"
+            class="input"
+            type="search"
+            placeholder="Filter your playlists…"
+            autocomplete="off"
+          />
+        </div>
+
+        <div id="playlist-list" class="playlist-list" role="list"></div>
+      </section>
+
+      <section id="workspace-card" class="hidden">
+        <div class="card summary-card">
+          <div class="row-between">
+            <div>
+              <div class="eyebrow">Cached Playlist</div>
+              <h2 id="cached-playlist-name">—</h2>
+              <p id="cached-meta" class="muted small"></p>
+            </div>
+            <div class="actions">
+              <button id="refresh-btn" class="btn btn-primary" type="button">Refresh</button>
+              <button id="switch-playlist-btn" class="btn btn-ghost" type="button">Change playlist</button>
+            </div>
+          </div>
+
+          <div class="stats-grid">
+            <div class="stat">
+              <span class="stat-value" id="stat-tracks">0</span>
+              <span class="stat-label">Tracks ready</span>
+            </div>
+            <div class="stat">
+              <span class="stat-value" id="stat-unprocessable">0</span>
+              <span class="stat-label">Unprocessable</span>
+            </div>
+            <div class="stat">
+              <span class="stat-value" id="stat-isrc">0</span>
+              <span class="stat-label">With ISRC</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="tabs" role="tablist">
+          <button id="tab-tracks" class="tab active" role="tab" aria-selected="true" type="button">
+            Tracks (<span id="tab-tracks-count">0</span>)
+          </button>
+          <button id="tab-split" class="tab" role="tab" aria-selected="false" type="button">
+            Split
+          </button>
+          <button id="tab-quicksort" class="tab" role="tab" aria-selected="false" type="button">
+            Quick sort
+          </button>
+          <button id="tab-genres" class="tab" role="tab" aria-selected="false" type="button">
+            Genres
+          </button>
+          <button id="tab-preview" class="tab" role="tab" aria-selected="false" type="button">
+            Preview &amp; Create (<span id="tab-preview-count">0</span>)
+          </button>
+          <button id="tab-unprocessable" class="tab" role="tab" aria-selected="false" type="button">
+            Unprocessable (<span id="tab-unprocessable-count">0</span>)
+          </button>
+        </div>
+
+        <div id="panel-tracks" class="card">
+          <div class="search-row">
+            <input
+              id="track-filter"
+              class="input"
+              type="search"
+              placeholder="Filter tracks by title, artist, album, or ISRC…"
+              autocomplete="off"
+            />
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Title</th>
+                  <th>Artists</th>
+                  <th>Album</th>
+                  <th>Released</th>
+                  <th>Added</th>
+                  <th>Duration</th>
+                  <th>ISRC</th>
+                </tr>
+              </thead>
+              <tbody id="tracks-tbody"></tbody>
+            </table>
+          </div>
+          <p id="tracks-showing" class="muted small table-footer"></p>
+        </div>
+
+        <div id="panel-split" class="card hidden">
+          <div class="split-toolbar">
+            <div class="mode-switch" role="group" aria-label="Split mode">
+              <button id="mode-auto-btn" class="tab active" type="button">Auto-group</button>
+              <button id="mode-rules-btn" class="tab" type="button">Custom AND rules</button>
+            </div>
+
+            <div id="auto-controls" class="split-controls">
+              <label class="field">
+                <span class="field-label">Group by</span>
+                <select id="dim-primary" class="select"></select>
+              </label>
+              <label class="field">
+                <span class="field-label">AND by (optional)</span>
+                <select id="dim-secondary" class="select"></select>
+              </label>
+              <label class="field">
+                <span class="field-label">Order</span>
+                <select id="group-order" class="select">
+                  <option value="asc">Chronological / A–Z</option>
+                  <option value="desc">Newest / Z–A</option>
+                  <option value="count">Most songs first</option>
+                </select>
+              </label>
+            </div>
+          </div>
+
+          <div id="rules-controls" class="rules-builder hidden">
+            <div class="row-between">
+              <p class="muted small">
+                Each rule creates a group for songs matching <strong>all</strong> of its conditions (AND).
+              </p>
+              <button id="add-rule-btn" class="btn btn-ghost" type="button">+ Add rule</button>
+            </div>
+            <div id="rules-list" class="rules-list"></div>
+          </div>
+
+          <div id="duplicates-banner" class="banner banner-warn hidden"></div>
+
+          <div class="row-between split-summary-row">
+            <div id="split-summary" class="muted small split-summary"></div>
+            <button id="send-to-preview-btn" class="btn btn-primary" type="button">
+              Send groups to Preview &amp; Create →
+            </button>
+          </div>
+          <div id="groups-container" class="groups-container"></div>
+        </div>
+
+        <div id="panel-quicksort" class="card hidden">
+          <div class="row-between">
+            <div>
+              <h2>Quick Sort</h2>
+              <p class="muted small">
+                Press <kbd>1</kbd>–<kbd>9</kbd> to assign, <kbd>S</kbd> to skip, <kbd>Z</kbd> to undo. Progress saves after every action.
+              </p>
+            </div>
+            <div class="actions">
+              <button id="qs-add-bucket-btn" class="btn btn-ghost" type="button">+ Add playlist</button>
+              <button id="qs-requeue-btn" class="btn btn-ghost hidden" type="button">Revisit skipped</button>
+              <button id="qs-send-preview-btn" class="btn btn-primary" type="button">
+                Send buckets to Preview &amp; Create →
+              </button>
+            </div>
+          </div>
+
+          <div id="qs-buckets-bar" class="qs-buckets-bar"></div>
+
+          <div class="qs-progress-row">
+            <span id="qs-progress-stats" class="small muted"></span>
+            <span id="qs-save-status" class="small muted"></span>
+          </div>
+          <div class="progress-track">
+            <div id="qs-progress-fill" class="progress-fill" style="width: 0%"></div>
+          </div>
+
+          <div id="qs-song-card" class="qs-song-card">
+            <div class="eyebrow">Current Unsorted Song</div>
+            <h3 id="qs-song-title" class="qs-song-title">—</h3>
+            <p id="qs-song-artists" class="qs-song-artists">—</p>
+            <div id="qs-song-meta" class="qs-song-meta muted small"></div>
+
+            <div id="qs-assign-buttons" class="qs-assign-buttons"></div>
+
+            <div class="qs-secondary-actions">
+              <button id="qs-skip-btn" class="btn btn-ghost" type="button">
+                <kbd>S</kbd> Skip
+              </button>
+              <button id="qs-undo-btn" class="btn btn-ghost" type="button">
+                <kbd>Z</kbd> Undo
+              </button>
+            </div>
+          </div>
+
+          <div id="qs-done-card" class="qs-done-card hidden">
+            <h3>All songs triaged</h3>
+            <p id="qs-done-summary" class="muted small"></p>
+          </div>
+        </div>
+
+        <div id="panel-genres" class="card hidden">
+          <div class="row-between">
+            <div>
+              <h2>Genres (MusicBrainz ISRC Lookup)</h2>
+              <p class="muted small">
+                Runs in the background at ≤ 1 request/sec and caches results locally.
+                Edit <code id="genres-map-path">genre-map.json</code> to customize genre &amp; sub-genre families.
+              </p>
+            </div>
+            <div class="actions">
+              <button id="genres-start-btn" class="btn btn-primary" type="button">
+                Start background lookup
+              </button>
+              <button id="genres-stop-btn" class="btn btn-ghost hidden" type="button">
+                Pause
+              </button>
+              <button id="genres-reload-btn" class="btn btn-ghost" type="button">
+                Reload mapping
+              </button>
+            </div>
+          </div>
+
+          <div class="qs-progress-row" style="margin-top: 12px;">
+            <span id="genres-progress-text" class="small muted">0 / 0 unique ISRCs cached</span>
+            <span id="genres-status-text" class="small muted"></span>
+          </div>
+          <div class="progress-track">
+            <div id="genres-progress-fill" class="progress-fill" style="width: 0%"></div>
+          </div>
+
+          <div class="row-between split-summary-row">
+            <label class="field">
+              <span class="field-label">Group level</span>
+              <select id="genres-level-select" class="select">
+                <option value="subgenre">Genre + Sub-genre</option>
+                <option value="family">Genre family only</option>
+              </select>
+            </label>
+            <button id="genres-send-preview-btn" class="btn btn-primary" type="button">
+              Send genre groups to Preview &amp; Create →
+            </button>
+          </div>
+
+          <div id="genres-groups-container" class="groups-container"></div>
+        </div>
+
+        <div id="panel-preview" class="card hidden">
+          <div class="row-between">
+            <div>
+              <h2>Preview &amp; Create Private Playlists</h2>
+              <p class="muted small">
+                Rename, merge, remove songs from, or discard proposed playlists. Your original playlist is never modified.
+              </p>
+            </div>
+            <div class="actions">
+              <button id="preview-select-all-btn" class="btn btn-ghost hidden" type="button">
+                Select all
+              </button>
+              <button id="preview-select-none-btn" class="btn btn-ghost hidden" type="button">
+                Select none
+              </button>
+              <input
+                id="merge-name-input"
+                class="input input-inline hidden"
+                type="text"
+                placeholder="Merged playlist name…"
+              />
+              <button id="merge-selected-btn" class="btn btn-ghost hidden" type="button">
+                Merge selected (0)
+              </button>
+            </div>
+          </div>
+
+          <div id="preview-empty" class="muted small hidden">
+            No proposed groups yet. Go to the <strong>Split</strong> tab and click
+            <em>Send groups to Preview &amp; Create</em>.
+          </div>
+
+          <div id="preview-list" class="groups-container"></div>
+
+          <div id="preview-confirm-box" class="confirm-box hidden">
+            <h3>Exact Creation Plan</h3>
+            <p id="preview-plan-summary" class="muted small"></p>
+            <ul id="preview-plan-list" class="plan-list"></ul>
+            <label class="confirm-check">
+              <input id="confirm-create-checkbox" type="checkbox" />
+              <span>I have reviewed this preview and want to create these <strong>private</strong> playlists on Spotify.</span>
+            </label>
+            <div class="actions">
+              <button id="create-playlists-btn" class="btn btn-primary" type="button" disabled>
+                Create private playlists
+              </button>
+            </div>
+            <div id="create-progress-box" class="create-progress hidden" aria-live="polite">
+              <div id="create-progress-text" class="small"></div>
+            </div>
+          </div>
+
+          <div id="creation-log-section" class="creation-log-section hidden">
+            <h3>Creation Log</h3>
+            <p class="muted small">
+              Saved locally so running twice skips completed playlists and resumes partial runs.
+            </p>
+            <div id="creation-log-list" class="creation-log-list"></div>
+          </div>
+        </div>
+
+        <div id="panel-unprocessable" class="card hidden">
+          <p class="muted small">
+            Local files, unavailable tracks, and non-track items are listed here rather than dropped silently.
+          </p>
+          <div id="unprocessable-empty" class="muted small hidden">
+            All items in this playlist were imported cleanly.
+          </div>
+          <div class="table-wrap">
+            <table id="unprocessable-table" class="data-table">
+              <thead>
+                <tr>
+                  <th>Pos</th>
+                  <th>Title</th>
+                  <th>Artists</th>
+                  <th>Reason</th>
+                  <th>Details</th>
+                </tr>
+              </thead>
+              <tbody id="unprocessable-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

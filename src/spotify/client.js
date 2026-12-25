@@ -80,9 +80,18 @@ export async function spotifyFetchJson(url, options = {}, hooks = {}) {
       continue;
     }
 
-    const data = await response.json().catch(() => ({}));
+    const rawText = await response.text().catch(() => "");
+    let data = {};
+    try {
+      data = rawText ? JSON.parse(rawText) : {};
+    } catch {
+      // Spotify sometimes returns plain-text errors on 403 (e.g. dashboard allowlist).
+    }
     if (!response.ok) {
-      const msg = data?.error?.message || `HTTP ${response.status}`;
+      const msg =
+        data?.error?.message ||
+        (rawText && rawText.trim()) ||
+        `HTTP ${response.status}`;
       throw new Error(`Spotify API error (${response.status}): ${msg}`);
     }
 
